@@ -1,0 +1,15 @@
+{
+  "compilerOptions": { // Opciones principales que configuran cómo funciona el compilador de TypeScript
+    "target": "ES2022", // Versión de JavaScript a la que se transformará tu código (ES2022 es moderna)
+    "module": "NodeNext", // Sistema de módulos del JS generado (soporta import/export moderno en Node.js)
+    "moduleResolution": "NodeNext", // Reglas que usa TS para buscar los archivos importados (estándar moderno de Node)
+    "rootDir": "./src", // Carpeta raíz donde escribes tu código original en TypeScript (.ts)
+    "outDir": "./dist", // Carpeta donde se guardará el código JavaScript ya compilado (.js)
+    "strict": true, // Activa todas las reglas estrictas de tipos para evitar errores comunes (como 'any' implícito)
+    "esModuleInterop": true, // Permite importar librerías antiguas (CommonJS) con sintaxis moderna ('import x from ...')
+    "skipLibCheck": true, // Omite revisar los tipos de las librerías externas (.d.ts) para compilar más rápido
+    "forceConsistentCasingInFileNames": true // Obliga a respetar mayúsculas/minúsculas exactas en las rutas de importación
+  },
+  "include": ["src/**/*"], // Archivos y carpetas que TypeScript sí debe compilar (todo dentro de 'src')
+  "exclude": ["node_modules", "dist"] // Carpetas que TypeScript debe ignorar por completo
+}
