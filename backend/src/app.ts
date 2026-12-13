@@ -1,8 +1,8 @@
 import express, { type Application, type Request, type Response } from 'express';
 import { connection } from './config/database.js';
+import accountRouter from './routes/account.routes.js';
 
 const app: Application = express();
-
 app.use(express.json());
 
 app.get('/', (_req: Request, res: Response): void => {
@@ -29,5 +29,9 @@ app.get('/health/db', async (_req: Request, res: Response): Promise<void> => {
         });
     }
 });
+
+//Creacion de Cuentas se Redirige a Routes
+app.use('/accounts', accountRouter);
+
 
 export default app;
