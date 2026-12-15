@@ -1,5 +1,5 @@
 import {Router} from 'express';
-import { createAccount, getAccount, getAccounts, updateAccount } from '../controllers/account.controller.js';
+import { createAccount, deleteAccount, getAccount, getAccounts, updateAccount } from '../controllers/account.controller.js';
 
 
 const router = Router();
@@ -12,5 +12,7 @@ router.get('/', getAccounts);
 router.get('/:id',getAccount);
 //Actualizar la cuenta
 router.patch('/:id', updateAccount);
+//Eliminar una cuenta
+router.delete('/:id', deleteAccount);
 
 export default router;

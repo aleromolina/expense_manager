@@ -1,6 +1,7 @@
 import express, { type Application, type Request, type Response } from 'express';
 import { connection } from './config/database.js';
 import accountRouter from './routes/account.routes.js';
+import { errorMiddleware } from './middleware/error.middleware.js';
 
 const app: Application = express();
 app.use(express.json());
@@ -32,6 +33,8 @@ app.get('/health/db', async (_req: Request, res: Response): Promise<void> => {
 
 //Creacion de Cuentas se Redirige a Routes
 app.use('/accounts', accountRouter);
+// Middleware centralizado de errores (siempre al final)
+app.use(errorMiddleware);
 
 
 export default app;

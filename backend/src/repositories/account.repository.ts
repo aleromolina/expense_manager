@@ -77,3 +77,13 @@ export const updateAccountById = async(id: number, userId: number, data: UpdateA
 
     return result.affectedRows > 0;
 };
+
+
+export const deleteAccountById = async(id: number, userId: number): Promise<boolean> => {
+    const [result] = await connection.execute<ResultSetHeader>(
+        'DELETE FROM accounts WHERE id = ? AND user_id = ?',
+        [id, userId]
+    );
+
+    return result.affectedRows > 0;
+};
