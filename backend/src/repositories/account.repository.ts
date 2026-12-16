@@ -1,6 +1,7 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Account, CreateAccount, UpdateAccount } from "../types/account.js";
 import { connection } from "../config/database.js";
+import { PoolConnection } from "mysql2/promise";
 
 
 export const insertAccount  = async (userId: number, data: CreateAccount): Promise<number> => {
@@ -22,6 +23,21 @@ export const findAccountById = async (id: number, userId: number): Promise<Accou
     );
     return rows[0] ?? null;
 };
+
+
+// Buscar una cuenta y bloquear su fila durante la transacción.
+export const lockAccountById = async (conn: PoolConnection, id: number, userId: number): Promise<Account | null> => {
+    const [rows] = await conn.execute<AccountRow[]>(
+        `SELECT id, user_id, name, type, initial_balance, created_at, updated_at
+         FROM accounts
+         WHERE id = ? AND user_id = ?
+         FOR UPDATE`,
+        [id, userId]
+    );
+
+    return rows[0] ?? null;
+};
+
 
 //Consultar cuentas de un usuario en especifico
 export const findAccountsByUserId = async (userId: number): Promise<Account[]> => {
@@ -47,6 +63,16 @@ export const hasTransactions = async (accountId: number, userId: number): Promis
 
     return rows[0]?.has_transactions === 1;
 };
+
+export const hasTransactionsWithConnection = async (conn: PoolConnection, accountId: number, userId: number): Promise<boolean> => {
+    const [rows] = await conn.execute<HasTransactionRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ? AND user_id = ?) AS  has_transactions',
+        [accountId, userId]
+    );
+
+    return rows[0]?.has_transactions === 1;
+};
+
 
 export const updateAccountById = async(id: number, userId: number, data: UpdateAccount): Promise<boolean> => {
     const fields: string[] = [];
@@ -79,8 +105,8 @@ export const updateAccountById = async(id: number, userId: number, data: UpdateA
 };
 
 
-export const deleteAccountById = async(id: number, userId: number): Promise<boolean> => {
-    const [result] = await connection.execute<ResultSetHeader>(
+export const deleteAccountById = async(conn: PoolConnection,id: number, userId: number): Promise<boolean> => {
+    const [result] = await conn.execute<ResultSetHeader>(
         'DELETE FROM accounts WHERE id = ? AND user_id = ?',
         [id, userId]
     );
