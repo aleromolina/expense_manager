@@ -1,4 +1,3 @@
-
 import type { PoolConnection } from "mysql2/promise";
 import { connection } from "./database.js";
 

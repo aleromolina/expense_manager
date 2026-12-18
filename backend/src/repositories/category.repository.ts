@@ -17,7 +17,7 @@ export const insertSubCategory = async (userId: number, data: CreateSubCategory)
         'INSERT INTO categories (user_id, parent_id, name, type) SELECT user_id, id, ?, type FROM categories WHERE id= ? AND user_id= ? AND parent_id IS NULL',
         [data.name, data.parent_id, userId]
     );
-    return result.affectedRows > 0 ? result.insertId: null;
+    return result.affectedRows > 0 ? result.insertId : null;
 }
 
 
@@ -33,6 +33,29 @@ export const findCategoryById = async (id: number, userId: number): Promise<Cate
 };
 
 
+interface ExistsCategoryRow extends RowDataPacket {
+    has_category: number
+}
+//Validacion de Duplicado
+export const existsCategoryByName = async (idUser: number, data: CreateCategory): Promise<boolean> => {
+    const [rows] = await connection.execute<ExistsCategoryRow[]>(
+        '  SELECT EXISTS (SELECT 1  FROM categories WHERE user_id = ? AND name = ? AND type = ?) AS has_category',
+        [idUser, data.name, data.type]
+    );
+
+    return rows[0]?.has_category === 1;
+};
+
+export const existsSubCategoryByName = async (idUser: number, data: CreateSubCategory): Promise<boolean> => {
+    const [rows] = await connection.execute<ExistsCategoryRow[]>(
+        'SELECT EXISTS (SELECT 1  FROM categories WHERE user_id = ? AND name = ? AND type = (SELECT type FROM categories WHERE id = ? AND user_id = ? AND parent_id IS NULL)) AS has_category',
+        [idUser, data.name, data.parent_id, idUser]
+    );
+
+    return rows[0]?.has_category === 1;
+};
+
+
 //Validacion para bloquear una fila durante la operacion
 export const lockCategoryById = async (conn: PoolConnection, id: number, userId: number): Promise<Category | null> => {
     const [rows] = await conn.execute<CategoryRow[]>(
@@ -45,17 +68,25 @@ export const lockCategoryById = async (conn: PoolConnection, id: number, userId:
     return rows[0] ?? null;
 }
 
-interface HasTransactionRow extends RowDataPacket {
-    has_transactions: number;
+interface ExistsRow extends RowDataPacket {
+    has_row: number;
 }
 //Validacion de Transaccion
 export const hasTransactionsWithConnection = async (conn: PoolConnection, categoryId: number, userId: number): Promise<boolean> => {
-    const [rows] = await conn.execute<HasTransactionRow[]>(
-        'SELECT EXISTS (SELECT 1 FROM transactions WHERE category_id = ? AND user_id = ?) AS  has_transactions',
+    const [rows] = await conn.execute<ExistsRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM transactions WHERE category_id = ? AND user_id = ?) AS  has_row',
         [categoryId, userId]
     );
 
-    return rows[0]?.has_transactions === 1;
+    return rows[0]?.has_row === 1;
+};
+
+export const hasSubCategory = async (conn: PoolConnection, id: number, userId: number): Promise<boolean> => {
+    const [rows] = await conn.execute<ExistsRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM categories WHERE user_id = ? AND parent_id = ?) AS has_row',
+        [userId, id]
+    );
+    return rows[0]?.has_row === 1;
 };
 
 
@@ -71,7 +102,7 @@ export const findCategoryByUserId = async (userId: number): Promise<Category[]> 
 };
 
 
-export const updateCategoryById = async (id: number, userId: number, data: UpdateCategory): Promise<boolean> => {
+export const updateCategoryById = async (conn: PoolConnection, id: number, userId: number, data: UpdateCategory): Promise<boolean> => {
     const fields: string[] = [];
     const values: (string | number)[] = [];
 
@@ -89,7 +120,7 @@ export const updateCategoryById = async (id: number, userId: number, data: Updat
 
     values.push(id, userId);
 
-    const [result] = await connection.execute<ResultSetHeader>(
+    const [result] = await conn.execute<ResultSetHeader>(
         `UPDATE categories SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
         values
     );
@@ -99,7 +130,7 @@ export const updateCategoryById = async (id: number, userId: number, data: Updat
 
 
 
-export const updateSubCategoryById = async (id: number, userId: number, data: UpdateSubCategory): Promise<boolean> => {
+export const updateSubCategoryById = async (conn: PoolConnection, id: number, userId: number, data: UpdateSubCategory): Promise<boolean> => {
     const fields: string[] = [];
     const setValues: string[] = [];
     const joinValues: number[] = [];
@@ -109,18 +140,17 @@ export const updateSubCategoryById = async (id: number, userId: number, data: Up
         fields.push('c.name = ?');
         setValues.push(data.name);
     }
-
-    if(data.parent_id !== undefined){
+    if (data.parent_id !== undefined) {
         join = 'JOIN categories p ON p.id = ? AND p.user_id = c.user_id AND p.parent_id IS NULL';
         joinValues.push(data.parent_id);
         fields.push('c.parent_id = p.id', 'c.type = p.type');
     }
-    
-    if(fields.length === 0){
+
+    if (fields.length === 0) {
         return false;
     }
 
-    const [result] = await connection.execute<ResultSetHeader>(
+    const [result] = await conn.execute<ResultSetHeader>(
         `UPDATE categories c
          ${join}
          SET ${fields.join(', ')}
