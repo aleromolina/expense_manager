@@ -72,7 +72,7 @@ interface ExistsRow extends RowDataPacket {
     has_row: number;
 }
 //Validacion de Transaccion
-export const hasTransactionsWithConnection = async (conn: PoolConnection, categoryId: number, userId: number): Promise<boolean> => {
+export const hasTransactions = async (conn: PoolConnection, categoryId: number, userId: number): Promise<boolean> => {
     const [rows] = await conn.execute<ExistsRow[]>(
         'SELECT EXISTS (SELECT 1 FROM transactions WHERE category_id = ? AND user_id = ?) AS  has_row',
         [categoryId, userId]
@@ -89,7 +89,14 @@ export const hasSubCategory = async (conn: PoolConnection, id: number, userId: n
     return rows[0]?.has_row === 1;
 };
 
-
+//Validamos que exista un padre
+export const isValidParentCategory = async (conn: PoolConnection, id: number, userId: number): Promise<boolean> => {
+    const [rows] = await conn.execute<ExistsRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM categories WHERE id = ? AND user_id = ? AND parent_id IS NULL ) AS has_row',
+        [id, userId]
+    );
+    return rows[0]?.has_row === 1;
+};
 
 
 export const findCategoryByUserId = async (userId: number): Promise<Category[]> => {

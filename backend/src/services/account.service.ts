@@ -6,7 +6,8 @@ import { withTransaction } from "../config/transaction.js";
 
 
 
-export const createAccount = async (userId: number, data: CreateAccount): Promise<Account> => {
+export const createAccount = async (userId: number, data: CreateAccount): Promise<Account > => {
+    try {
     const id = await insertAccount(userId, data);
     const account = await findAccountById(id, userId);
 
@@ -15,6 +16,13 @@ export const createAccount = async (userId: number, data: CreateAccount): Promis
     }
 
     return account;
+        
+    } catch (error) {
+        if (typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' && error.code === 'ER_DUP_ENTRY') {
+            throw new ConflictError('Ya existe una cuenta con ese nombre');
+        }
+        throw error;
+    }
 };
 
 //Filtrar cuentas por Usuario
@@ -33,6 +41,7 @@ export const getAccount = async (id: number, userId: number): Promise<Account> =
 
 //Actualizar cuenta
 export const updateAccount = async (id: number, userId: number, data: UpdateAccount): Promise<Account> => {
+    try {
     const account = await findAccountById(id, userId);
     if (!account) {
         throw new NotFoundError('La cuenta no existe');
@@ -54,6 +63,13 @@ export const updateAccount = async (id: number, userId: number, data: UpdateAcco
     }
 
     return updated;
+    } catch (error) {
+        if (typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' && error.code === 'ER_DUP_ENTRY') {
+            throw new ConflictError('Ya existe una cuenta con ese nombre');
+        }
+        throw error;
+
+    }
 };
 
 

@@ -17,3 +17,7 @@ export type CreateSubCategory = Omit<Category, "id" | "user_id" | "type" |"creat
 export type UpdateCategory = Partial<CreateCategory>;
 export type UpdateSubCategory = Partial<Omit<CreateSubCategory, "parent_id">> & { parent_id?: number };
 export type CategorySummary = Pick<Category, "id" | "name" | "parent_id" | "type">;
+
+export interface CategoryWithSubcategories extends Category {
+    subcategories: Category[];
+}

@@ -83,5 +83,5 @@ export const deleteAccount = async (req: Request, res: Response): Promise<void> 
 
     const userId = 1; // TODO: desde el token
     await deleteAccountService(id, userId);
-    res.status(200).json({ status: 'success', message: 'Se elimino correctamente la cuenta', id: id});
+    res.status(200).json({ status: 'success', message: 'Se elimino correctamente la cuenta', data: id});
 };
