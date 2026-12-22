@@ -71,7 +71,7 @@ export const validateUpdateCategory = (data: unknown): data is UpdateCategory =>
     if('type' in category && !isCategoryType(category.type)) return false;
 
     return true;
-}
+};
 
 
 export const validateUpdateSubCategory = (data: unknown): data is UpdateSubCategory => {
