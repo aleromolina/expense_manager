@@ -1,7 +1,7 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Account, CreateAccount, UpdateAccount } from "../types/account.js";
 import { connection } from "../config/database.js";
-import { PoolConnection } from "mysql2/promise";
+import type { PoolConnection } from "mysql2/promise";
 
 
 export const insertAccount  = async (userId: number, data: CreateAccount): Promise<number> => {
@@ -50,27 +50,27 @@ export const findAccountsByUserId = async (userId: number): Promise<Account[]> =
 };
 
 
-interface HasTransactionRow extends RowDataPacket {
-    has_transactions: number;
+interface ExistsRow extends RowDataPacket {
+    has_row: number;
 }
 
 //Validacion de transacciones
 export const hasTransactions = async (accountId: number, userId: number): Promise<boolean> => {
-    const [rows] = await connection.execute<HasTransactionRow[]>(
-        'SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ? AND user_id = ?) AS  has_transactions',
+    const [rows] = await connection.execute<ExistsRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ? AND user_id = ?) AS  has_row',
         [accountId, userId]
     );
 
-    return rows[0]?.has_transactions === 1;
+    return rows[0]?.has_row === 1;
 };
 
 export const hasTransactionsWithConnection = async (conn: PoolConnection, accountId: number, userId: number): Promise<boolean> => {
-    const [rows] = await conn.execute<HasTransactionRow[]>(
-        'SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ? AND user_id = ?) AS  has_transactions',
+    const [rows] = await conn.execute<ExistsRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ? AND user_id = ?) AS  has_row',
         [accountId, userId]
     );
 
-    return rows[0]?.has_transactions === 1;
+    return rows[0]?.has_row === 1;
 };
 
 
@@ -113,3 +113,14 @@ export const deleteAccountById = async(conn: PoolConnection,id: number, userId: 
 
     return result.affectedRows > 0;
 };
+
+
+
+export const hasTransfers =  async(conn: PoolConnection,accountId: number, userId: number): Promise<boolean> => {
+    const [rows] = await conn.execute<ExistsRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM transfers WHERE (source_account_id = ? OR destination_account_id = ?) AND user_id = ?) AS  has_row;',
+        [accountId, accountId, userId]
+    );
+
+    return rows[0]?.has_row === 1;
+}

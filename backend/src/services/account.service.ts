@@ -1,4 +1,4 @@
-import { deleteAccountById, findAccountById, findAccountsByUserId, hasTransactions, insertAccount, updateAccountById, lockAccountById, hasTransactionsWithConnection } from "../repositories/account.repository.js";
+import { deleteAccountById, findAccountById, findAccountsByUserId, hasTransactions, insertAccount, updateAccountById, lockAccountById, hasTransactionsWithConnection, hasTransfers } from "../repositories/account.repository.js";
 import type { CreateAccount, Account, UpdateAccount } from "../types/account.js";
 import { ConflictError, NotFoundError } from "../errors/app.error.js";
 import { withTransaction } from "../config/transaction.js";
@@ -6,7 +6,7 @@ import { withTransaction } from "../config/transaction.js";
 
 
 
-export const createAccount = async (userId: number, data: CreateAccount): Promise<Account > => {
+export const createAccount = async (userId: number, data: CreateAccount): Promise<Account> => {
     try {
     const id = await insertAccount(userId, data);
     const account = await findAccountById(id, userId);
@@ -86,6 +86,10 @@ export const deleteAccount = async (id: number, userId: number): Promise<void> =
         // Comprobamos si existen transacciones asociadas a la cuenta.
         if (await hasTransactionsWithConnection(conn, id, userId)) {
             throw new ConflictError('La cuenta tiene transacciones, no se puede eliminar');
+        }
+
+        if (await hasTransfers(conn, id, userId)) {
+            throw new ConflictError('La cuenta tiene transferencias, no se puede eliminar');
         }
 
         // Eliminamos la cuenta utilizando la misma conexión.
