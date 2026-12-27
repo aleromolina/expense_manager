@@ -107,6 +107,9 @@ export const deleteTransfer = async (id: number, userId: number): Promise<void> 
             throw new NotFoundError('Las cuentas no existen');
         };
 
-        await softDeleteTransfer(conn, id, userId);
+        const deleted = await softDeleteTransfer(conn, id, userId);
+        if (!deleted) {
+            throw new ConflictError('No se pudo eliminar la transferencia');
+        }
     });
 };

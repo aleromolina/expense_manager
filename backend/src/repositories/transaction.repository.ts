@@ -1,5 +1,5 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import type { CreateTransaction, Transaction, UpdateTransaction } from "../types/transaction.js";
+import type { CreateTransaction, Transaction, TransactionType, UpdateTransaction } from "../types/transaction.js";
 import { connection } from "../config/database.js";
 import type { Account } from "../types/account.js";
 
@@ -12,7 +12,7 @@ const [result] = await conn.execute<ResultSetHeader>(
     `INSERT INTO transactions 
     (user_id, account_id, category_id, description, amount, type, transaction_date)
     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [userId, data.account_id, data.category_id, data.description.trim(), data.amount, data.type, data.transaction_date]
+    [userId, data.account_id, data.category_id, data.description.trim(), data.amount, data.type, new Date(data.transaction_date)]
 );
     return result.insertId;
 };
@@ -42,6 +42,20 @@ export const findTransactionsByUserId = async (userId: number): Promise<Transact
 
     return rows;
 };
+
+
+interface ExistsCategoryRow extends RowDataPacket {
+    has_row: number
+}
+export const isValidTransactionCategory = async (conn: PoolConnection, idUser: number, tsType: TransactionType, tsCategoryId: number ): Promise<boolean> => {
+    const [rows] = await conn.execute<ExistsCategoryRow[]>(
+        'SELECT EXISTS (SELECT 1 FROM categories WHERE id = ? AND type = ? AND user_id = ? AND parent_id is NOT NULL) AS has_row',
+        [tsCategoryId, tsType, idUser]
+    );
+
+    return rows[0]?.has_row === 1;
+};
+
 
 
 export const lockFindTransactionById = async (conn: PoolConnection, id: number, userId: number): Promise<Transaction | null> => {

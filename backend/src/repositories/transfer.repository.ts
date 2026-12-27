@@ -36,8 +36,6 @@ export const findTransfersByUserId = async (userId: number): Promise<Transfer[]>
     return rows;
 };
 
-type AccountRow = Account & RowDataPacket;
-
 export const lockFindTransferById = async (conn: PoolConnection, id: number, userId: number): Promise<Transfer | null> => {
     const [rows] = await conn.execute<TransferRow[]>(
         'SELECT id, user_id, source_account_id, destination_account_id, description, amount, transfer_date, created_at, updated_at, deleted_at FROM transfers WHERE id = ? AND user_id = ? AND deleted_at IS NULL FOR UPDATE',
@@ -45,6 +43,9 @@ export const lockFindTransferById = async (conn: PoolConnection, id: number, use
     );
     return rows[0] ?? null;
 };
+
+type AccountRow = Account & RowDataPacket;
+
 
 export const lockAccountsForTransfer = async (conn: PoolConnection, fromAccountId: number, toAccountId: number, userId: number): Promise<Account[]> => {
     const [rows] = await conn.execute<AccountRow[]>(
@@ -63,6 +64,10 @@ export const lockAccountsForTransfer = async (conn: PoolConnection, fromAccountI
 
 export const lockAccountsByIds = async (conn: PoolConnection, accountIds: number[], userId: number): Promise<Account[]> => {
     const placeholders = accountIds.map(() => '?').join(', ');
+
+    if (accountIds.length === 0) {
+    return [];
+    }
 
     const [rows] = await conn.execute<AccountRow[]>(
         `SELECT id, user_id, name, type, initial_balance, created_at, updated_at
