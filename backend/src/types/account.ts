@@ -9,7 +9,7 @@ export interface Account {
     user_id: number;
     name: string;
     type: AccountType;
-    initial_balance: number;
+    initial_balance: string;
     created_at: Date;
     updated_at: Date;
 }
@@ -17,6 +17,6 @@ export interface Account {
 //Crear cuenta Nueva
 export type CreateAccount = Omit<Account, "id" | "user_id" | "created_at" | "updated_at">;
 //Actualizar Cuenta
-export type UpdateAccount = Partial<CreateAccount>
+export type UpdateAccount = Partial<CreateAccount>;
 //Realizar Operacion con las cuentas
-export type AccountSummary = Pick<Account, "id" | "name" | "type">
+export type AccountSummary = Pick<Account, "id" | "name" | "type">;

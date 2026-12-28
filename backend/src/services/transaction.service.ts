@@ -2,7 +2,7 @@ import { withTransaction } from "../config/transaction.js";
 import { ConflictError, NotFoundError } from "../errors/app.error.js";
 import { availableBalance, findTransactionById, findTransactionsByUserId, insertTransaction, isValidTransactionCategory, lockAccountsByIds, lockFindTransactionById, softDeleteTransaction, updateTransactionById } from "../repositories/transaction.repository.js";
 import type { CreateTransaction, Transaction, UpdateTransaction } from "../types/transaction.js";
-
+import { isLessThanOrEqual, addMoney, isGreaterThan, isNegative } from "../utils/money.js";
 
 
 
@@ -23,7 +23,7 @@ export const createTransaction = async (userId: number, data: CreateTransaction)
 
         if (data.type === 'expense') {
             const balance = await availableBalance(conn, data.account_id, userId);
-            if (balance === null || balance < data.amount) {
+            if (balance === null || !isLessThanOrEqual(data.amount, balance)) {
                 throw new ConflictError('No tiene suficiente saldo para completar la operacion');
             };
         }
@@ -81,17 +81,17 @@ export const updateTransaction = async (id: number, userId: number, data: Update
             throw new NotFoundError('La cuenta no existe');
         }
 
-        if (transactionType === 'expense' && balanceNew < transactionAmount) {
+        if (transactionType === 'expense' && !isLessThanOrEqual(transactionAmount, balanceNew)) {
             throw new ConflictError('No tiene suficiente saldo para completar la operacion');
         }
 
-        if (transactionType === 'income' && balanceNew + transactionAmount < 0) {
+        if (transactionType === 'income' && isNegative(addMoney(balanceNew, transactionAmount))) {
             throw new ConflictError('La operación dejaría el saldo de la cuenta en negativo');
         }
 
         if (transaction.account_id !== transactionAccount) {
             const balanceOld = await availableBalance(conn, transaction.account_id, userId, id);
-            if (balanceOld === null || balanceOld < 0) {
+            if (balanceOld === null || isGreaterThan("0", balanceOld)) {
                 throw new ConflictError('La operación dejaría el saldo de la cuenta anterior en negativo');
             }
         }
@@ -125,7 +125,7 @@ export const deleteTransaction = async (id: number, userId: number): Promise<voi
         if (balance === null) {
             throw new NotFoundError('La cuenta no existe');
         }
-        if (transaction.type === 'income' && balance + transaction.amount < 0) {
+        if (transaction.type === 'income' && isNegative(addMoney(balance, transaction.amount))) {
             throw new ConflictError('La operación dejaría el saldo de la cuenta en negativo');
         }
 

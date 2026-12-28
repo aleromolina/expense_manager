@@ -10,5 +10,6 @@ export const connection = mysql.createPool({ // Crea y exporta un pool de conexi
     waitForConnections: true, // Espera si todas las conexiones están ocupadas
     connectionLimit: 10, // Máximo de conexiones simultáneas
     queueLimit: 0, // 0 significa sin límite de peticiones en espera
+    timezone: 'Z'
 });
 

@@ -1,4 +1,5 @@
 import type { CreateAccount, AccountType, UpdateAccount } from "../types/account.js";
+import { isValidMoney } from "./money.validator.js";
 
 
 // Comprueba que el valor pertenezca a AccountType
@@ -38,7 +39,7 @@ export const validateAccount = (account: unknown): account is CreateAccount => {
         'initial_balance' in account &&
         isString(account.name, 80) &&
         isTypeAccount(account.type) &&
-        isNumber(account.initial_balance)
+        isValidMoney(account.initial_balance)
     );
 };
 
@@ -65,7 +66,7 @@ export const validateUpdateAccount = (data: unknown): data is UpdateAccount => {
 
     if ('name' in account && !isString(account.name, 80)) return false;
     if ('type' in account && !isTypeAccount(account.type)) return false;
-    if ('initial_balance' in account && !isNumber(account.initial_balance)) return false;
+    if ('initial_balance' in account && !isValidMoney(account.initial_balance)) return false;
 
     return true;
 };

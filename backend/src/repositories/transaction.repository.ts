@@ -94,10 +94,10 @@ export const lockAccountsByIds = async (conn: PoolConnection, accountIds: number
 
 
 interface AccountBalanceRow extends RowDataPacket {
-    balance: number | string;
+    balance: string;
 }
 
-export const availableBalance = async (conn: PoolConnection, accountId: number, userId: number, excludeTransactionId?: number): Promise<number | null> => {
+export const availableBalance = async (conn: PoolConnection, accountId: number, userId: number, excludeTransactionId?: number): Promise<string | null> => {
     const [rows] = await conn.execute<AccountBalanceRow[]>(
         `WITH account_summary AS (
     SELECT 
@@ -125,7 +125,7 @@ FROM account_summary`, [
 
     if (!rows[0]) return null;
 
-    return Number(rows[0].balance);
+    return String(rows[0].balance);
 };
 
 
@@ -141,7 +141,7 @@ export const softDeleteTransaction = async (conn: PoolConnection, id: number, us
 
 export const updateTransactionById = async (conn: PoolConnection, id: number, userId: number, data: UpdateTransaction): Promise<boolean> => {
     const fields: string[] = [];
-    const values: (string | number)[] = [];
+    const values: (string | number | Date)[] = [];
 
     if(data.account_id !== undefined){
         fields.push('account_id = ?');
@@ -165,7 +165,7 @@ export const updateTransactionById = async (conn: PoolConnection, id: number, us
     }
     if(data.transaction_date !== undefined){
         fields.push('transaction_date = ?');
-        values.push(data.transaction_date);
+        values.push(new Date(data.transaction_date));
     }
 
     if(values.length === 0){

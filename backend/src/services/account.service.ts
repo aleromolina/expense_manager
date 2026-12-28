@@ -2,6 +2,7 @@ import { deleteAccountById, findAccountById, findAccountsByUserId, hasTransactio
 import type { CreateAccount, Account, UpdateAccount } from "../types/account.js";
 import { ConflictError, NotFoundError } from "../errors/app.error.js";
 import { withTransaction } from "../config/transaction.js";
+import { isEqual } from "../utils/money.js";
 
 
 
@@ -49,7 +50,7 @@ export const updateAccount = async (id: number, userId: number, data: UpdateAcco
 
     const balanceChanged =
         data.initial_balance !== undefined &&
-        data.initial_balance !== account.initial_balance;
+        !isEqual(data.initial_balance, account.initial_balance);
 
     if (balanceChanged && (await hasTransactions(id, userId))) {
         throw new ConflictError('La cuenta tiene transacciones, no se puede modificar el saldo inicial');

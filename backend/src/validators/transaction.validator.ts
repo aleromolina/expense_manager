@@ -1,4 +1,5 @@
 import { CreateTransaction, TransactionType, UpdateTransaction } from "../types/transaction.js";
+import { isValidMoney } from "./money.validator.js";
 
 
 
@@ -17,15 +18,6 @@ export const isValidTransactionDescription = (value: unknown, maxLength = 255): 
         value.trim().length <= maxLength
     );
 }
-
-export const isValidTransactionAmount = (value: unknown): value is number => {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > 9999999999999.99 ) {
-        return false;
-    }
-
-    return /^\d+(\.\d{1,2})?$/.test(value.toString());
-};
-
 
 export const isValidTransactionDate = (value: unknown): value is string => {
     if (typeof value !== 'string') {
@@ -83,7 +75,7 @@ export const validateTransaction = (data: unknown): data is CreateTransaction =>
         !('description' in transactionData) ||
         !isValidTransactionDescription(transactionData.description) ||
         !('amount' in transactionData) ||
-        !isValidTransactionAmount(transactionData.amount) ||
+        !isValidMoney(transactionData.amount, false) ||
         !('type' in transactionData) ||
         !isTransactionType(transactionData.type) ||
         !('transaction_date' in transactionData) ||
@@ -115,7 +107,7 @@ export const validateUpdateTransaction = (data: unknown): data is UpdateTransact
         if(('account_id' in transactionData) && !isNumber(transactionData.account_id)) return false;
         if(('category_id' in transactionData) && !isNumber(transactionData.category_id)) return false;
         if(('description' in transactionData) && !isValidTransactionDescription(transactionData.description)) return false;
-        if(('amount' in transactionData) && !isValidTransactionAmount(transactionData.amount)) return false;
+        if(('amount' in transactionData) && !isValidMoney(transactionData.amount, false)) return false;
         if(('type' in transactionData) && !isTransactionType(transactionData.type)) return false;
         if(('transaction_date' in transactionData) && !isValidTransactionDate(transactionData.transaction_date)) return false; 
 

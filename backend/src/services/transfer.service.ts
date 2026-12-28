@@ -2,6 +2,7 @@ import type { CreateTransfer, Transfer, UpdateTransfer } from "../types/transfer
 import { withTransaction } from "../config/transaction.js";
 import { availableBalance, findTransferById, findTransfersByUserId, insertTransfer, lockAccountsByIds, lockAccountsForTransfer, lockFindTransferById, softDeleteTransfer, updateTransferById } from "../repositories/transfer.repository.js";
 import { ConflictError, NotFoundError } from "../errors/app.error.js";
+import { isLessThanOrEqual } from "../utils/money.js";
 
 
 
@@ -18,7 +19,7 @@ export const createTransfer = async (userId: number, data: CreateTransfer): Prom
         }
 
         const balance = await availableBalance(conn, data.source_account_id, userId);
-        if (balance === null || balance < data.amount) {
+        if (balance === null || !isLessThanOrEqual(data.amount, balance)) {
             throw new ConflictError('No tiene suficiente saldo para completar la operacion');
         };
 
@@ -78,7 +79,7 @@ export const updateTransfer = async (id: number, userId: number, data: UpdateTra
             id
         );
 
-        if (balance === null || balance < finalAmount) {
+        if (balance === null || !isLessThanOrEqual(finalAmount, balance)) {
             throw new ConflictError('No tiene suficiente saldo para completar la operación');
         }
 
@@ -98,12 +99,12 @@ export const updateTransfer = async (id: number, userId: number, data: UpdateTra
 export const deleteTransfer = async (id: number, userId: number): Promise<void> => {
     await withTransaction(async (conn) => {
         const transfer = await lockFindTransferById(conn, id, userId);
-        if(!transfer){
+        if (!transfer) {
             throw new NotFoundError('La transferencia no existe');
-        } 
-         const accounts = await lockAccountsForTransfer(conn, transfer.source_account_id, transfer.destination_account_id, userId)
-         
-        if(accounts.length !== 2){
+        }
+        const accounts = await lockAccountsForTransfer(conn, transfer.source_account_id, transfer.destination_account_id, userId)
+
+        if (accounts.length !== 2) {
             throw new NotFoundError('Las cuentas no existen');
         };
 

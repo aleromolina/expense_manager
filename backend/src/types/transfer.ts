@@ -4,7 +4,7 @@ export interface Transfer {
     source_account_id: number;
     destination_account_id: number;
     description: string;
-    amount: number;
+    amount: string;
     transfer_date: Date;
     created_at: Date;
     updated_at: Date;

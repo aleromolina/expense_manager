@@ -11,7 +11,7 @@ export const insertTransfer = async (conn: PoolConnection, userId: number, data:
         `INSERT INTO transfers 
         (user_id, source_account_id, destination_account_id, description, amount, transfer_date) 
         VALUES (?, ?, ?, ?, ?, ?)       
-        `, [userId, data.source_account_id, data.destination_account_id, data.description.trim(), data.amount, data.transfer_date]
+        `, [userId, data.source_account_id, data.destination_account_id, data.description.trim(), data.amount,  new Date(data.transfer_date)]
     );
     return result.insertId;
 };
@@ -83,10 +83,10 @@ export const lockAccountsByIds = async (conn: PoolConnection, accountIds: number
 
 
 interface AccountBalanceRow extends RowDataPacket {
-    balance: number | string;
+    balance: string;
 }
 
-export const availableBalance = async (conn: PoolConnection, accountId: number, userId: number, excludeTransferId?: number): Promise<number | null> => {
+export const availableBalance = async (conn: PoolConnection, accountId: number, userId: number, excludeTransferId?: number): Promise<string | null> => {
     const [rows] = await conn.execute<AccountBalanceRow[]>(
         `WITH account_summary AS (
     SELECT 
@@ -114,7 +114,7 @@ FROM account_summary`, [
 
     if (!rows[0]) return null;
 
-    return Number(rows[0].balance);
+    return String(rows[0].balance);
 };
 
 
@@ -129,7 +129,7 @@ export const softDeleteTransfer = async (conn: PoolConnection, id: number, userI
 
 export const updateTransferById = async (conn: PoolConnection, id: number, userId: number, data: UpdateTransfer): Promise<boolean> => {
     const fields: string[] = [];
-    const values: (string | number)[] = [];
+    const values: (string | number | Date)[] = [];
 
     if (data.source_account_id !== undefined) {
         fields.push('source_account_id = ?');
@@ -149,7 +149,7 @@ export const updateTransferById = async (conn: PoolConnection, id: number, userI
     }
     if (data.transfer_date !== undefined) {
         fields.push('transfer_date = ?');
-        values.push(data.transfer_date);
+        values.push(new Date(data.transfer_date));
     }
     if (fields.length === 0) {
         return false;

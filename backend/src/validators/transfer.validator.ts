@@ -1,4 +1,5 @@
 import { CreateTransfer, UpdateTransfer } from "../types/transfer.js";
+import { isValidMoney } from "./money.validator.js";
 
 
 export const isNumber = (value: unknown): value is number => {
@@ -17,15 +18,6 @@ export const isValidTransferDescription = (value: unknown, maxLength = 255): val
         value.trim().length <= maxLength
     );
 }
-
-export const isValidTransferAmount = (value: unknown): value is number => {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-        return false;
-    }
-
-    return /^\d+(\.\d{1,2})?$/.test(value.toString());
-};
-
 
 export const isValidTransferDate = (value: unknown): value is string  => {
     let parsedDate: Date;
@@ -69,7 +61,7 @@ export const validateTransfer = (data: unknown): data is CreateTransfer => {
     !isValidTransferDescription(transferData.description) ||
 
     !('amount' in transferData) ||
-    !isValidTransferAmount(transferData.amount) ||
+    !isValidMoney(transferData.amount, false) ||
 
     !('transfer_date' in transferData) ||
     !isValidTransferDate(transferData.transfer_date)
@@ -100,7 +92,7 @@ export const validateUpdateTransfer = (data: unknown): data is UpdateTransfer =>
     if('source_account_id' in transferData && !isNumber(transferData.source_account_id)) return false;
     if('destination_account_id' in transferData && !isNumber(transferData.destination_account_id)) return false;
     if('description' in transferData && !isValidTransferDescription(transferData.description)) return false;
-    if('amount' in transferData && !isValidTransferAmount(transferData.amount)) return false;
+    if('amount' in transferData && !isValidMoney(transferData.amount, false)) return false;
     if('transfer_date' in transferData && !isValidTransferDate(transferData.transfer_date)) return false;
 
 
