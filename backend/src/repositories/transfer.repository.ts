@@ -114,7 +114,7 @@ FROM account_summary`, [
 
     if (!rows[0]) return null;
 
-    return String(rows[0].balance);
+    return rows[0].balance;
 };
 
 

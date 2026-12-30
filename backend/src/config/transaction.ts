@@ -15,6 +15,11 @@ export const withTransaction = async <T>(
     const conn = await connection.getConnection();
 
     try {
+        // Utilizar READ COMMITTED para que cada consulta de lectura
+        // vea los cambios confirmados por otras transacciones.
+        await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+
+
         // Iniciamos la transacción en esta conexión.
         await conn.beginTransaction();
 
