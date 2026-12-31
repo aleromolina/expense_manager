@@ -1,8 +1,10 @@
 import { withTransaction } from "../config/transaction.js";
 import { ConflictError, NotFoundError } from "../errors/app.error.js";
 import { availableBalance, findTransactionById, findTransactionsByUserId, insertTransaction, isValidTransactionCategory, lockAccountsByIds, lockFindTransactionById, softDeleteTransaction, updateTransactionById } from "../repositories/transaction.repository.js";
-import type { CreateTransaction, Transaction, UpdateTransaction } from "../types/transaction.js";
+import type { CreateTransaction, Transaction, TransactionFilters, UpdateTransaction } from "../types/transaction.js";
 import { isLessThanOrEqual, addMoney, isNegative, toDecimal } from "../utils/money.js";
+import { isValidMoney } from "../validators/money.validator.js";
+
 
 
 
@@ -39,8 +41,91 @@ export const createTransaction = async (userId: number, data: CreateTransaction)
 };
 
 
-export const getTransactionsByUserId = async (userId: number): Promise<Transaction[]> => {
-    return findTransactionsByUserId(userId);
+const isValidUTCDate = (value: string): boolean => {
+    const date = new Date(value);
+
+    return (
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+        !Number.isNaN(date.getTime()) &&
+        date.toISOString() === value
+    );
+};
+
+const validateTransactionFilters = (filter: TransactionFilters): void => {
+
+    if (filter.type !== undefined && filter.type !== 'expense' && filter.type !== 'income') {
+        throw new ConflictError('El tipo de transacción no es válido');
+    }
+
+    if (filter.account_id !== undefined) {
+        if (!Number.isSafeInteger(filter.account_id) || filter.account_id <= 0) {
+            throw new ConflictError('El ID de la cuenta debe ser un entero positivo');
+        }
+    }
+
+    if (filter.category_id !== undefined) {
+        if (!Number.isSafeInteger(filter.category_id) || filter.category_id <= 0) {
+            throw new ConflictError('El ID de la categoría debe ser un entero positivo');
+        }
+    }
+
+    if (filter.description !== undefined) {
+        if (filter.description.length > 255) {
+            throw new ConflictError('La descripción no puede superar los 255 caracteres');
+        }
+
+        if (filter.description.length === 0) {
+            throw new ConflictError('La descripción no puede estar vacía');
+        }
+    }
+
+    if (filter.startDate !== undefined) {
+        if (!isValidUTCDate(filter.startDate)) {
+            throw new ConflictError('La fecha es invalida')
+        }
+    }
+
+    if (filter.endDate !== undefined) {
+        if (!isValidUTCDate(filter.endDate)) {
+            throw new ConflictError('La fecha es invalida')
+        }
+    }
+
+
+    if (filter.startDate !== undefined && filter.endDate !== undefined) {
+        const startDate = new Date(filter.startDate);
+        const endDate = new Date(filter.endDate);
+
+        if (startDate > endDate) {
+            throw new ConflictError('La fecha inicial no puede ser posterior a la fecha final');
+        }
+    }
+
+    if (filter.minAmount !== undefined) {
+        if (!isValidMoney(filter.minAmount, true)) {
+            throw new ConflictError('El importe mínimo no tiene un formato válido');
+        }
+    }
+
+    if (filter.maxAmount !== undefined) {
+        if (!isValidMoney(filter.maxAmount, true)) {
+            throw new ConflictError('El importe máximo no tiene un formato válido');
+        }
+    }
+
+    if (filter.minAmount !== undefined && filter.maxAmount !== undefined) {
+        if (!isLessThanOrEqual(filter.minAmount, filter.maxAmount)) {
+            throw new ConflictError('El importe mínimo no puede superar al importe máximo');
+        }
+    }
+}
+
+export const getTransactionsByUserId = async (userId: number, filter?: TransactionFilters): Promise<Transaction[]> => {
+
+    if (filter) {
+        validateTransactionFilters(filter);
+    }
+    return findTransactionsByUserId(userId, filter);
 };
 
 
@@ -150,7 +235,7 @@ export const deleteTransaction = async (id: number, userId: number): Promise<voi
         }
 
         // Bloquear la cuenta.
-        const account = await lockAccountsByIds(conn,[initialTransaction.account_id],userId);
+        const account = await lockAccountsByIds(conn, [initialTransaction.account_id], userId);
 
         if (account.length !== 1) {
             throw new NotFoundError('La cuenta no existe');

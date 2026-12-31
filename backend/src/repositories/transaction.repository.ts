@@ -1,5 +1,5 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import type { CreateTransaction, Transaction, TransactionType, UpdateTransaction } from "../types/transaction.js";
+import type { CreateTransaction, Transaction, TransactionFilters, TransactionType, UpdateTransaction } from "../types/transaction.js";
 import { connection } from "../config/database.js";
 import type { Account } from "../types/account.js";
 
@@ -7,13 +7,13 @@ import type { Account } from "../types/account.js";
 
 
 
-export const insertTransaction = async (conn: PoolConnection, userId: number, data: CreateTransaction): Promise<number> =>{
-const [result] = await conn.execute<ResultSetHeader>(
-    `INSERT INTO transactions 
+export const insertTransaction = async (conn: PoolConnection, userId: number, data: CreateTransaction): Promise<number> => {
+    const [result] = await conn.execute<ResultSetHeader>(
+        `INSERT INTO transactions 
     (user_id, account_id, category_id, description, amount, type, transaction_date)
     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [userId, data.account_id, data.category_id, data.description.trim(), data.amount, data.type, new Date(data.transaction_date)]
-);
+        [userId, data.account_id, data.category_id, data.description.trim(), data.amount, data.type, new Date(data.transaction_date)]
+    );
     return result.insertId;
 };
 
@@ -25,19 +25,61 @@ export const findTransactionById = async (conn: PoolConnection, id: number, user
          id, user_id, account_id, category_id, description, amount, type, transaction_date, created_at, updated_at, deleted_at
          FROM transactions
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-         [id, userId]
+        [id, userId]
     );
 
     return rows[0] ?? null;
 }
 
-export const findTransactionsByUserId = async (userId: number): Promise<Transaction[]> => {
+export const findTransactionsByUserId = async (userId: number, filter?: TransactionFilters): Promise<Transaction[]> => {
+    const fields: string[] = [];
+    const values: (string | number | Date)[] = [];
+    
+
+    if (filter?.account_id !== undefined) {
+        fields.push("account_id = ?");
+        values.push(filter.account_id);
+    }
+    if (filter?.type !== undefined) {
+        fields.push("type = ?");
+        values.push(filter.type);
+    }
+    if (filter?.category_id !== undefined) {
+        fields.push("category_id = ?");
+        values.push(filter.category_id);
+    }
+    if (filter?.description !== undefined) {
+        fields.push("description LIKE ?");
+        values.push(`%${filter.description}%`);
+    }
+    if (filter?.startDate !== undefined) {
+        fields.push("transaction_date >= ?");
+        values.push(filter.startDate);
+    }
+
+    if (filter?.endDate !== undefined) {
+        fields.push("transaction_date <= ?");
+        values.push(filter.endDate);
+    }
+    if (filter?.minAmount !== undefined) {
+        fields.push("amount >= ?");
+        values.push(filter.minAmount);
+    }
+    if (filter?.maxAmount !== undefined) {
+        fields.push("amount <= ?");
+        values.push(filter.maxAmount);
+    }
+
+    values.push(userId);
+
+    const extraFilter: string = fields.length > 0 ? `${fields.join(' AND ')} AND` : '';
+
     const [rows] = await connection.execute<TransactionRow[]>(
-     `SELECT
+        `SELECT
          id, user_id, account_id, category_id, description, amount, type, transaction_date, created_at, updated_at, deleted_at
          FROM transactions
-         WHERE user_id = ? AND deleted_at IS NULL ORDER BY transaction_date DESC, id DESC`,
-         [userId]   
+         WHERE ${extraFilter} user_id = ? AND deleted_at IS NULL  ORDER BY transaction_date DESC, id DESC`,
+        values,
     );
 
     return rows;
@@ -47,7 +89,7 @@ export const findTransactionsByUserId = async (userId: number): Promise<Transact
 interface ExistsCategoryRow extends RowDataPacket {
     has_row: number
 }
-export const isValidTransactionCategory = async (conn: PoolConnection, idUser: number, tsType: TransactionType, tsCategoryId: number ): Promise<boolean> => {
+export const isValidTransactionCategory = async (conn: PoolConnection, idUser: number, tsType: TransactionType, tsCategoryId: number): Promise<boolean> => {
     const [rows] = await conn.execute<ExistsCategoryRow[]>(
         'SELECT EXISTS (SELECT 1 FROM categories WHERE id = ? AND type = ? AND user_id = ? AND parent_id is NOT NULL) AS has_row',
         [tsCategoryId, tsType, idUser]
@@ -64,7 +106,7 @@ export const lockFindTransactionById = async (conn: PoolConnection, id: number, 
          id, user_id, account_id, category_id, description, amount, type, transaction_date, created_at, updated_at, deleted_at
          FROM transactions
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL FOR UPDATE`,
-         [id, userId]
+        [id, userId]
     );
 
     return rows[0] ?? null;
@@ -77,7 +119,7 @@ export const lockAccountsByIds = async (conn: PoolConnection, accountIds: number
     const placeholders = accountIds.map(() => '?').join(', ');
 
     if (accountIds.length === 0) {
-    return [];
+        return [];
     }
 
     const [rows] = await conn.execute<AccountRow[]>(
@@ -143,32 +185,32 @@ export const updateTransactionById = async (conn: PoolConnection, id: number, us
     const fields: string[] = [];
     const values: (string | number | Date)[] = [];
 
-    if(data.account_id !== undefined){
+    if (data.account_id !== undefined) {
         fields.push('account_id = ?');
         values.push(data.account_id);
     }
-    if(data.category_id !== undefined){
+    if (data.category_id !== undefined) {
         fields.push('category_id = ?');
         values.push(data.category_id);
     }
-    if(data.description !== undefined){
+    if (data.description !== undefined) {
         fields.push('description = ?');
         values.push(data.description.trim());
     }
-    if(data.amount !== undefined){
+    if (data.amount !== undefined) {
         fields.push('amount = ?');
         values.push(data.amount);
     }
-    if(data.type !== undefined){
+    if (data.type !== undefined) {
         fields.push('type = ?');
-        values.push(data.type                                                                                                                                                       );
+        values.push(data.type);
     }
-    if(data.transaction_date !== undefined){
+    if (data.transaction_date !== undefined) {
         fields.push('transaction_date = ?');
         values.push(new Date(data.transaction_date));
     }
 
-    if(values.length === 0){
+    if (values.length === 0) {
         return false;
     }
 
@@ -179,6 +221,6 @@ export const updateTransactionById = async (conn: PoolConnection, id: number, us
         values
     );
 
-    return result.affectedRows > 0;  
+    return result.affectedRows > 0;
 };
 

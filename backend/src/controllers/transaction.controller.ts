@@ -6,7 +6,8 @@ import {
     deleteTransaction as deleteTransactionService
 } from "../services/transaction.service.js";
 import { isNumber, validateTransaction, validateUpdateTransaction } from "../validators/transaction.validator.js";
-
+import type { TransactionFilters, TransactionType } from "../types/transaction.js";
+import { ConflictError } from "../errors/app.error.js";
 
 
 export const createTransaction = async (req: Request, res: Response): Promise<void> => {
@@ -31,9 +32,83 @@ export const createTransaction = async (req: Request, res: Response): Promise<vo
 };
 
 
-export const getTransactions = async (_req: Request, res: Response): Promise<void> => {
+export const getTransactions = async (req: Request, res: Response): Promise<void> => {
     const userId = 1;
-    const transactions = await getTransactionsByUserIdService(userId);
+    const query = req.query;
+    const filters: TransactionFilters = {};
+    if (query.type !== undefined) {
+        if (typeof query.type !== 'string') {
+            throw new ConflictError('El tipo de transacción no es válido');
+        }
+        if (query.type !== 'expense' && query.type !== 'income') {
+            throw new ConflictError('El tipo debe ser expense o income');
+        }
+
+        filters.type = query.type;
+    }
+
+    if (query.account_id !== undefined) {
+        if (
+            typeof query.account_id !== 'string' ||
+            !/^[1-9]\d*$/.test(query.account_id)
+        ) {
+            throw new ConflictError('El ID de la cuenta debe ser un entero positivo');
+        }
+
+        filters.account_id = Number(query.account_id);
+    }
+
+    if (query.category_id !== undefined) {
+        if (
+            typeof query.category_id !== 'string' ||
+            !/^[1-9]\d*$/.test(query.category_id)
+        ) {
+            throw new ConflictError('El ID de la categoría debe ser un entero positivo');
+        }
+
+        filters.category_id = Number(query.category_id);
+    }
+
+    if (query.description !== undefined) {
+        if (typeof query.description !== 'string') {
+            throw new ConflictError('La descripción no es válida');
+        }
+
+        filters.description = query.description.trim();
+    }
+
+    if (query.startDate !== undefined) {
+        if (typeof query.startDate !== 'string') {
+            throw new ConflictError('La fecha inicial no es válida');
+        }
+
+        filters.startDate = query.startDate;
+    }
+
+    if (query.endDate !== undefined) {
+        if (typeof query.endDate !== 'string') {
+            throw new ConflictError('La fecha final no es válida');
+        }
+
+        filters.endDate = query.endDate;
+    }
+
+    if (query.minAmount !== undefined) {
+        if (typeof query.minAmount !== 'string') {
+            throw new ConflictError('El importe mínimo no es válido');
+        }
+
+        filters.minAmount = query.minAmount;
+    }
+
+    if (query.maxAmount !== undefined) {
+        if (typeof query.maxAmount !== 'string') {
+            throw new ConflictError('El importe máximo no es válido');
+        }
+
+        filters.maxAmount = query.maxAmount;
+    }
+    const transactions = await getTransactionsByUserIdService(userId, filters);
 
     res.status(200).json({
         status: 'success',
